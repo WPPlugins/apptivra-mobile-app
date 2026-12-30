@@ -3,7 +3,7 @@
  * Plugin Name:       AppTivra – Mobile App Builder
  * Plugin URI:        https://apptivra.com/wordpress-plugin
  * Description:       Turns your WordPress website or WooCommerce store into an Android and iPhone app: shopper accounts, in-app checkout, order updates and automatic new post notifications. The app is designed and built on apptivra.com.
- * Version:           0.12.3
+ * Version:           0.13.1
  * Requires at least: 6.3
  * Requires PHP:      7.4
  * Author:            AppTivra
@@ -31,16 +31,17 @@
  * - Accounts: /wp-json/apptivra/v1/login|register|lost-password|logout|me|delete-account with app tokens (only their SHA-256 is stored).
  * - Notifications: the phones register with apptivra.com. Order status changes are sent to apptivra.com, signed
  *   with the store's connect key (AppTivra → Home).
- * - "Create my app": the admin goes to apptivra.com, signs up or logs in, and comes back with a one-use code that
- *   this plugin swaps for the connect key (no copying). The app is designed and built on apptivra.com; the plugin
- *   only links there.
+ * - Setup (includes/class-apptivra-setup.php): the admin goes to apptivra.com, signs up or logs in, and comes back
+ *   with a one-use code that this plugin swaps for the connect key (no copying). Then guided steps: name, icon and
+ *   colour, design, a test app, publishing. The app is designed and built on apptivra.com; the plugin links there.
  */
 
 if (!defined('ABSPATH')) {
 	exit;
 }
 
-define('APPTIVRA_WC_VERSION', '0.12.3');
+define('APPTIVRA_WC_VERSION', '0.13.1');
+define('APPTIVRA_WC_FILE', __FILE__);
 if (!defined('APPTIVRA_URL')) {
 	// The AppTivra platform. Can be changed in wp-config.php for testing.
 	define('APPTIVRA_URL', 'https://apptivra.com');
@@ -259,6 +260,9 @@ final class Apptivra_Mobile_App {
 			'post_alerts'  => '0', // send a notification when a new post is published
 			'last_post'    => '', // what happened to the last new-post notification (shown on Home)
 			'texts'        => array(),
+			'setup'        => '', // the guided setup: 'open' once connected through it, 'done' when finished ('' = connected another way)
+			'setup_next'   => 2, // the step it is at (1-5, 6 = all done), as last seen
+			'setup_design' => '', // '1' = the owner kept the ready-made design
 			'site_links'   => array(), // banner and link details from apptivra.com (see site_links_from)
 		));
 	}
@@ -273,7 +277,7 @@ final class Apptivra_Mobile_App {
 	}
 
 	/** Signed POST to apptivra.com. Returns [http code, decoded body]. */
-	public static function platform_post($path, $body) {
+	public static function platform_post($path, $body, $timeout = 15) {
 		$key = self::connect_key();
 		if (!$key) {
 			return array(0, array('error' => 'Not connected to AppTivra yet.'));
@@ -283,7 +287,7 @@ final class Apptivra_Mobile_App {
 		$time = (string) time();
 		$sig  = hash_hmac('sha256', $time . "\n" . $path . "\n" . $json, $secret);
 		$res  = wp_remote_post(rtrim(APPTIVRA_URL, '/') . $path, array(
-			'timeout' => 15,
+			'timeout' => $timeout,
 			'headers' => array(
 				'Content-Type'    => 'application/json',
 				'X-AP-App'        => $app_id,
@@ -1203,7 +1207,7 @@ final class Apptivra_Mobile_App {
 	}
 
 	/** Pages of this app on apptivra.com that Home links to: [title, icon, what it is, address]. */
-	private static function platform_pages($app_id) {
+	public static function platform_pages($app_id) {
 		$web    = self::website_app();
 		$blog   = self::blog_app();
 		$base   = rtrim(APPTIVRA_URL, '/') . '/dashboard/apps/' . rawurlencode($app_id);
@@ -1232,10 +1236,10 @@ final class Apptivra_Mobile_App {
 		}
 		wp_register_style('apptivra-admin', false, array(), APPTIVRA_WC_VERSION);
 		wp_enqueue_style('apptivra-admin');
-		wp_add_inline_style('apptivra-admin', '.apptivra-home{max-width:1080px;color:#1c1917}.apptivra-home h2,.apptivra-home h3{color:#1c1917}.ap-top{display:flex;align-items:center;gap:12px;margin:18px 0 18px}.ap-top img{border-radius:10px}.ap-top b{display:block;font-size:17px;line-height:1.2}.ap-top div span{color:#78716c;font-size:12px}.ap-pill{margin-left:auto;display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;background:#f5f5f4;color:#57534e;font-weight:600;font-size:12px}.ap-pill i{width:8px;height:8px;border-radius:50%;background:#a8a29e}.ap-pill.ap-on{background:#ecfdf5;color:#047857}.ap-pill.ap-on i{background:#10b981;box-shadow:0 0 0 3px #d1fae5}.ap-btn{display:inline-flex;align-items:center;gap:6px;border:0;cursor:pointer;padding:11px 20px;border-radius:10px;background:linear-gradient(135deg,#c2410c,#f97316);color:#fff!important;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 6px 16px -6px rgba(234,88,12,.6)}.ap-btn:hover{filter:brightness(1.05)}.ap-btn:focus{box-shadow:0 0 0 2px #fff,0 0 0 4px #ea580c;outline:0}.ap-hero{display:grid;grid-template-columns:1fr 230px;gap:32px;align-items:center;padding:32px 36px;border-radius:18px;background:radial-gradient(circle at 90% 10%,rgba(249,115,22,.18),transparent 55%),#1c1917;color:#e7e5e4}.ap-hero h2{color:#fff;font-size:26px;line-height:1.2;margin:0 0 10px}.ap-hero p{font-size:14px;color:#d6d3d1;margin:0 0 14px;max-width:520px}.ap-hero .ap-small{font-size:12px;color:#a8a29e;margin:12px 0 0}.ap-ticks{margin:0 0 20px;padding:0;list-style:none}.ap-ticks li{position:relative;padding-left:26px;margin:0 0 8px;font-size:13px;color:#e7e5e4}.ap-ticks li:before{content:\'\';position:absolute;left:0;top:2px;width:16px;height:16px;border-radius:50%;background:#ea580c}.ap-ticks li:after{content:\'\';position:absolute;left:5px;top:5px;width:5px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}.ap-phone{justify-self:center;width:190px;height:360px;border-radius:32px;background:#0c0a09;padding:9px;box-shadow:0 24px 50px -20px rgba(0,0,0,.7),inset 0 0 0 2px #44403c}.ap-screen{height:100%;border-radius:24px;background:#fafaf9;overflow:hidden;display:flex;flex-direction:column}.ap-bar{padding:20px 12px 8px;font-weight:700;font-size:11px;color:#1c1917;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ap-banner{margin:0 10px;height:86px;border-radius:12px;background:linear-gradient(135deg,#c2410c,#fdba74);display:flex;align-items:flex-end;padding:8px}.ap-banner span{color:#fff;font-weight:700;font-size:11px}.ap-dots{display:flex;gap:8px;padding:10px}.ap-dots i{width:28px;height:28px;border-radius:50%;background:#fed7aa}.ap-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:0 10px;flex:1}.ap-grid i{border-radius:9px;background:#e7e5e4}.ap-posts{flex:1;padding:4px 10px 0}.ap-posts i{display:flex;height:40px;margin-top:8px;border-radius:9px;background:linear-gradient(90deg,#fed7aa 0 40px,#e7e5e4 40px)}.ap-tabs{display:flex;justify-content:space-around;padding:9px 0 12px;border-top:1px solid #e7e5e4;margin-top:8px}.ap-tabs i{width:14px;height:14px;border-radius:4px;background:#d6d3d1}.ap-tabs i:first-child{background:#ea580c}.ap-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0 4px}.ap-steps div{display:flex;align-items:center;gap:10px;padding:12px 14px;background:#fff;border:1px solid #e7e5e4;border-radius:12px;font-size:13px}.ap-steps b{flex:none;width:24px;height:24px;border-radius:50%;background:#fff7ed;color:#c2410c;display:grid;place-items:center;font-size:12px}.ap-welcome{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:24px 28px;border-radius:18px;background:radial-gradient(circle at 95% 0,rgba(249,115,22,.22),transparent 50%),#1c1917}.ap-welcome h2{color:#fff;font-size:22px;margin:0 0 6px}.ap-welcome p{color:#d6d3d1;margin:0;font-size:13px}.ap-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:14px 0 4px}.ap-cards a{display:flex;flex-direction:column;gap:4px;padding:16px;background:#fff;border:1px solid #e7e5e4;border-radius:14px;text-decoration:none;color:#1c1917;transition:border-color .15s,box-shadow .15s,transform .15s}.ap-cards a:hover{border-color:#fb923c;box-shadow:0 8px 20px -12px rgba(234,88,12,.5);transform:translateY(-1px)}.ap-cards .dashicons{width:34px;height:34px;font-size:18px;line-height:34px;text-align:center;border-radius:10px;background:#fff7ed;color:#ea580c;margin-bottom:6px}.ap-cards b{font-size:14px}.ap-cards small{color:#78716c;font-size:12px;line-height:1.4}.ap-cols{display:grid;grid-template-columns:1.3fr 1fr;gap:14px;margin-top:14px}.ap-box{background:#fff;border:1px solid #e7e5e4;border-radius:14px;padding:20px 22px}.ap-box h3{margin:0 0 14px;font-size:15px}.ap-check{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid #f5f5f4;border-radius:10px;background:#fafaf9;margin-bottom:14px;cursor:pointer}.ap-check input{margin-top:2px}.ap-check b,.ap-field b{display:block;font-size:13px;margin-bottom:3px}.ap-check small,.ap-field small{display:block;color:#78716c;font-size:12px;line-height:1.45}.ap-field{display:block;margin-bottom:14px}.ap-field select,.ap-field input{width:100%;max-width:none;margin:4px 0 6px}.ap-link-danger{color:#b91c1c!important;border-color:#fecaca!important;margin-left:6px!important}.ap-foot{color:#a8a29e;font-size:12px;margin-top:18px}.ap-foot a{color:#78716c}@media (max-width:782px){.ap-hero{grid-template-columns:1fr;padding:24px}.ap-phone{display:none}.ap-cards,.ap-cols,.ap-steps{grid-template-columns:1fr 1fr}.ap-welcome{flex-direction:column;align-items:flex-start}}');
+		wp_add_inline_style('apptivra-admin', '.apptivra-home{max-width:1080px;color:#1c1917}.apptivra-home h2,.apptivra-home h3{color:#1c1917}.ap-top{display:flex;align-items:center;gap:12px;margin:18px 0 18px}.ap-top img{border-radius:10px}.ap-top b{display:block;font-size:17px;line-height:1.2}.ap-top div span{color:#78716c;font-size:12px}.ap-pill{margin-left:auto;display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;background:#f5f5f4;color:#57534e;font-weight:600;font-size:12px}.ap-pill i{width:8px;height:8px;border-radius:50%;background:#a8a29e}.ap-pill.ap-on{background:#ecfdf5;color:#047857}.ap-pill.ap-on i{background:#10b981;box-shadow:0 0 0 3px #d1fae5}.ap-btn{display:inline-flex;align-items:center;gap:6px;border:0;cursor:pointer;padding:11px 20px;border-radius:10px;background:linear-gradient(135deg,#c2410c,#f97316);color:#fff!important;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 6px 16px -6px rgba(234,88,12,.6)}.ap-btn:hover{filter:brightness(1.05)}.ap-btn:focus{box-shadow:0 0 0 2px #fff,0 0 0 4px #ea580c;outline:0}.ap-hero{display:grid;grid-template-columns:1fr 230px;gap:32px;align-items:center;padding:32px 36px;border-radius:18px;background:radial-gradient(circle at 90% 10%,rgba(249,115,22,.18),transparent 55%),#1c1917;color:#e7e5e4}.ap-hero h2{color:#fff;font-size:26px;line-height:1.2;margin:0 0 10px}.ap-hero p{font-size:14px;color:#d6d3d1;margin:0 0 14px;max-width:520px}.ap-hero .ap-small{font-size:12px;color:#a8a29e;margin:12px 0 0}.ap-ticks{margin:0 0 20px;padding:0;list-style:none}.ap-ticks li{position:relative;padding-left:26px;margin:0 0 8px;font-size:13px;color:#e7e5e4}.ap-ticks li:before{content:\'\';position:absolute;left:0;top:2px;width:16px;height:16px;border-radius:50%;background:#ea580c}.ap-ticks li:after{content:\'\';position:absolute;left:5px;top:5px;width:5px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}.ap-phone{justify-self:center;width:190px;height:360px;border-radius:32px;background:#0c0a09;padding:9px;box-shadow:0 24px 50px -20px rgba(0,0,0,.7),inset 0 0 0 2px #44403c}.ap-screen{height:100%;border-radius:24px;background:#fafaf9;overflow:hidden;display:flex;flex-direction:column}.ap-bar{padding:20px 12px 8px;font-weight:700;font-size:11px;color:#1c1917;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ap-banner{margin:0 10px;height:86px;border-radius:12px;background:linear-gradient(135deg,#c2410c,#fdba74);display:flex;align-items:flex-end;padding:8px}.ap-banner span{color:#fff;font-weight:700;font-size:11px}.ap-dots{display:flex;gap:8px;padding:10px}.ap-dots i{width:28px;height:28px;border-radius:50%;background:#fed7aa}.ap-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:0 10px;flex:1}.ap-grid i{border-radius:9px;background:#e7e5e4}.ap-posts{flex:1;padding:4px 10px 0}.ap-posts i{display:flex;height:40px;margin-top:8px;border-radius:9px;background:linear-gradient(90deg,#fed7aa 0 40px,#e7e5e4 40px)}.ap-tabs{display:flex;justify-content:space-around;padding:9px 0 12px;border-top:1px solid #e7e5e4;margin-top:8px}.ap-tabs i{width:14px;height:14px;border-radius:4px;background:#d6d3d1}.ap-tabs i:first-child{background:#ea580c}.ap-welcome{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:24px 28px;border-radius:18px;background:radial-gradient(circle at 95% 0,rgba(249,115,22,.22),transparent 50%),#1c1917}.ap-welcome h2{color:#fff;font-size:22px;margin:0 0 6px}.ap-welcome p{color:#d6d3d1;margin:0;font-size:13px}.ap-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:14px 0 4px}.ap-cards a{display:flex;flex-direction:column;gap:4px;padding:16px;background:#fff;border:1px solid #e7e5e4;border-radius:14px;text-decoration:none;color:#1c1917;transition:border-color .15s,box-shadow .15s,transform .15s}.ap-cards a:hover{border-color:#fb923c;box-shadow:0 8px 20px -12px rgba(234,88,12,.5);transform:translateY(-1px)}.ap-cards .dashicons{width:34px;height:34px;font-size:18px;line-height:34px;text-align:center;border-radius:10px;background:#fff7ed;color:#ea580c;margin-bottom:6px}.ap-cards b{font-size:14px}.ap-cards small{color:#78716c;font-size:12px;line-height:1.4}.ap-cols{display:grid;grid-template-columns:1.3fr 1fr;gap:14px;margin-top:14px}.ap-box{background:#fff;border:1px solid #e7e5e4;border-radius:14px;padding:20px 22px}.ap-box h3{margin:0 0 14px;font-size:15px}.ap-check{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid #f5f5f4;border-radius:10px;background:#fafaf9;margin-bottom:14px;cursor:pointer}.ap-check input{margin-top:2px}.ap-check b,.ap-field b{display:block;font-size:13px;margin-bottom:3px}.ap-check small,.ap-field small{display:block;color:#78716c;font-size:12px;line-height:1.45}.ap-field{display:block;margin-bottom:14px}.ap-field select,.ap-field input{width:100%;max-width:none;margin:4px 0 6px}.ap-link-danger{color:#b91c1c!important;border-color:#fecaca!important;margin-left:6px!important}.ap-foot{color:#a8a29e;font-size:12px;margin-top:18px}.ap-foot a{color:#78716c}@media (max-width:782px){.ap-hero{grid-template-columns:1fr;padding:24px}.ap-phone{display:none}.ap-cards,.ap-cols{grid-template-columns:1fr 1fr}.ap-welcome{flex-direction:column;align-items:flex-start}}');
 	}
 
-	/** "Create my app": off to apptivra.com to sign up or log in, then back here already connected. */
+	/** "Start setup": off to apptivra.com to sign up or log in, then back here already connected. */
 	public static function admin_start() {
 		if (!current_user_can(self::cap())) {
 			wp_die(esc_html__('Not allowed.', 'apptivra-mobile-app'));
@@ -1252,7 +1256,7 @@ final class Apptivra_Mobile_App {
 				'name'  => rawurlencode(wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES)),
 				'kind'  => self::is_store() ? 'woocommerce' : 'website',
 			),
-			rtrim(APPTIVRA_URL, '/') . '/dashboard/connect-woo'
+			rtrim(APPTIVRA_URL, '/') . '/connect-wordpress'
 		);
 		add_filter('allowed_redirect_hosts', array(__CLASS__, 'allow_platform_host'));
 		wp_safe_redirect($url);
@@ -1270,14 +1274,14 @@ final class Apptivra_Mobile_App {
 			wp_die(esc_html__('Not allowed.', 'apptivra-mobile-app'));
 		}
 		if (!isset($_GET['_wpnonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_GET['_wpnonce'])), 'apptivra_finish')) {
-			self::back(__('That link has expired. Press Create my app again.', 'apptivra-mobile-app'), false);
+			self::back(__('That link has expired. Press Start setup again.', 'apptivra-mobile-app'), false, Apptivra_Setup::PAGE);
 		}
 		$code  = isset($_GET['code']) ? sanitize_text_field(wp_unslash($_GET['code'])) : '';
 		$state = isset($_GET['state']) ? sanitize_text_field(wp_unslash($_GET['state'])) : '';
 		$want = get_transient('apptivra_state_' . get_current_user_id());
 		delete_transient('apptivra_state_' . get_current_user_id());
 		if (!$want || '' === $state || !hash_equals((string) $want, hash('sha256', $state))) {
-			self::back(__('That link has expired. Press Create my app again.', 'apptivra-mobile-app'), false);
+			self::back(__('That link has expired. Press Start setup again.', 'apptivra-mobile-app'), false, Apptivra_Setup::PAGE);
 		}
 		$res = wp_remote_post(rtrim(APPTIVRA_URL, '/') . '/api/woo/claim', array(
 			'timeout' => 15,
@@ -1287,13 +1291,18 @@ final class Apptivra_Mobile_App {
 		$data = is_wp_error($res) ? array('error' => $res->get_error_message()) : json_decode(wp_remote_retrieve_body($res), true);
 		if (!is_array($data) || empty($data['key'])) {
 			$why = is_array($data) && isset($data['error']) ? (string) $data['error'] : __('AppTivra did not answer.', 'apptivra-mobile-app');
-			self::back(__('Could not connect: ', 'apptivra-mobile-app') . $why, false);
+			self::back(__('Could not connect: ', 'apptivra-mobile-app') . $why, false, Apptivra_Setup::PAGE);
 		}
 		$err = self::use_key((string) $data['key']);
 		if ($err) {
-			self::back(__('Could not connect: ', 'apptivra-mobile-app') . $err, false);
+			self::back(__('Could not connect: ', 'apptivra-mobile-app') . $err, false, Apptivra_Setup::PAGE);
 		}
-		self::back(__('Connected! Design your app, send notifications and build it on apptivra.com with the links below.', 'apptivra-mobile-app'));
+		$o                 = self::options();
+		$o['setup']        = 'open';
+		$o['setup_next']   = 2;
+		$o['setup_design'] = '';
+		update_option(self::OPT, $o, false);
+		self::back(__('Connected!', 'apptivra-mobile-app'), true, Apptivra_Setup::PAGE);
 	}
 
 	/** Saves a connect key and tells apptivra.com this store's address. Returns an error message, or '' when it worked. */
@@ -1414,11 +1423,21 @@ final class Apptivra_Mobile_App {
 		update_option(self::OPT, $o, false);
 	}
 
-	/** Back to AppTivra → Home with a message for this user (kept on the server, so a link can't make one up). */
-	private static function back($msg, $ok = true) {
+	/** Back to AppTivra → Home (or Setup) with a message for this user (kept on the server, so a link can't make one up). */
+	private static function back($msg, $ok = true, $page = 'apptivra-mobile-app') {
 		set_transient('apptivra_msg_' . get_current_user_id(), array('text' => (string) $msg, 'ok' => (bool) $ok), 5 * MINUTE_IN_SECONDS);
-		wp_safe_redirect(admin_url('admin.php?page=apptivra-mobile-app'));
+		wp_safe_redirect(admin_url('admin.php?page=' . $page));
 		exit;
+	}
+
+	/** Shows (once) the message back() left for this user. */
+	public static function show_message() {
+		$note = get_transient('apptivra_msg_' . get_current_user_id());
+		if (!is_array($note) || empty($note['text'])) {
+			return;
+		}
+		delete_transient('apptivra_msg_' . get_current_user_id());
+		echo '<div class="notice ' . (empty($note['ok']) ? 'notice-error' : 'notice-success') . ' is-dismissible"><p>' . esc_html((string) $note['text']) . '</p></div>';
 	}
 
 	public static function admin_save() {
@@ -1446,6 +1465,8 @@ final class Apptivra_Mobile_App {
 			$o['app_name'] = '';
 			$o['app_type'] = '';
 			$o['site_links'] = array();
+			$o['setup'] = '';
+			$o['setup_design'] = '';
 			update_option(self::OPT, $o, false);
 			self::back(__('Disconnected from AppTivra.', 'apptivra-mobile-app'));
 		}
@@ -1461,18 +1482,33 @@ final class Apptivra_Mobile_App {
 		self::back(__('Saved.', 'apptivra-mobile-app'));
 	}
 
+	/** A small drawing of the app, with this site's name (Home and Setup, before connecting). */
+	public static function phone() {
+		$web   = self::website_app();
+		$store = wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES);
+		?>
+		<div class="ap-phone" aria-hidden="true">
+			<div class="ap-screen">
+				<div class="ap-bar"><?php echo esc_html($store); ?></div>
+				<div class="ap-banner"><span><?php echo $web ? esc_html__('Latest posts', 'apptivra-mobile-app') : esc_html__('New arrivals', 'apptivra-mobile-app'); ?></span></div>
+				<?php if ($web) : ?>
+					<div class="ap-posts"><i></i><i></i><i></i><i></i></div>
+				<?php else : ?>
+					<div class="ap-dots"><i></i><i></i><i></i><i></i></div>
+					<div class="ap-grid"><i></i><i></i><i></i><i></i></div>
+				<?php endif; ?>
+				<div class="ap-tabs"><i></i><i></i><i></i><i></i></div>
+			</div>
+		</div>
+		<?php
+	}
+
 	public static function admin_page() {
 		if (!current_user_can(self::cap())) {
 			return;
 		}
 		$o   = self::options();
 		$key = self::connect_key();
-		$note = get_transient('apptivra_msg_' . get_current_user_id());
-		$msg  = is_array($note) && isset($note['text']) ? (string) $note['text'] : '';
-		$ok   = !is_array($note) || !empty($note['ok']);
-		if ($msg) {
-			delete_transient('apptivra_msg_' . get_current_user_id());
-		}
 		if ($key && ('' === $o['app_name'] || '' === $o['app_type'] || false === get_transient('apptivra_info_checked'))) {
 			// Ask apptivra.com for the app's name and type: once for sites connected before 0.8.0, then every 12 hours,
 			// since the owner can rename the app or change its type there (this also reports the plugin version).
@@ -1481,7 +1517,6 @@ final class Apptivra_Mobile_App {
 			$o = self::options();
 		}
 		$icon  = plugins_url('assets/icon.svg', __FILE__);
-		$store = wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES);
 		$host  = (string) wp_parse_url(home_url('/'), PHP_URL_HOST);
 		$post  = admin_url('admin-post.php');
 		$web   = self::website_app();
@@ -1501,9 +1536,7 @@ final class Apptivra_Mobile_App {
 				<?php endif; ?>
 			</div>
 
-			<?php if ($msg) : ?>
-				<div class="notice <?php echo $ok ? 'notice-success' : 'notice-error'; ?> is-dismissible"><p><?php echo esc_html($msg); ?></p></div>
-			<?php endif; ?>
+			<?php self::show_message(); ?>
 
 			<?php if (!$key) : ?>
 				<div class="ap-hero">
@@ -1526,34 +1559,17 @@ final class Apptivra_Mobile_App {
 								<li><?php esc_html_e('Order updates and offers as push notifications', 'apptivra-mobile-app'); ?></li>
 							</ul>
 						<?php endif; ?>
-						<form method="post" action="<?php echo esc_url($post); ?>">
-							<?php wp_nonce_field('apptivra_start'); ?>
-							<input type="hidden" name="action" value="apptivra_start" />
-							<button type="submit" class="ap-btn"><?php esc_html_e('Create my app', 'apptivra-mobile-app'); ?> &rarr;</button>
-						</form>
-						<p class="ap-small"><?php esc_html_e('Free trial. You make your AppTivra account (or log in) and come back here connected.', 'apptivra-mobile-app'); ?></p>
+						<?php Apptivra_Setup::start_button(__('Start setup', 'apptivra-mobile-app')); ?>
+						<p class="ap-small"><?php esc_html_e('Free trial. You log in or make your AppTivra account, then come back here for the guided steps.', 'apptivra-mobile-app'); ?></p>
 					</div>
-					<div class="ap-phone" aria-hidden="true">
-						<div class="ap-screen">
-							<div class="ap-bar"><?php echo esc_html($store); ?></div>
-							<div class="ap-banner"><span><?php echo $web ? esc_html__('Latest posts', 'apptivra-mobile-app') : esc_html__('New arrivals', 'apptivra-mobile-app'); ?></span></div>
-							<?php if ($web) : ?>
-								<div class="ap-posts"><i></i><i></i><i></i><i></i></div>
-							<?php else : ?>
-								<div class="ap-dots"><i></i><i></i><i></i><i></i></div>
-								<div class="ap-grid"><i></i><i></i><i></i><i></i></div>
-							<?php endif; ?>
-							<div class="ap-tabs"><i></i><i></i><i></i><i></i></div>
-						</div>
-					</div>
+					<?php self::phone(); ?>
 				</div>
-				<div class="ap-steps">
-					<div><b>1</b><span><?php esc_html_e('Create my app', 'apptivra-mobile-app'); ?></span></div>
-					<div><b>2</b><span><?php esc_html_e('Design it on apptivra.com', 'apptivra-mobile-app'); ?></span></div>
-					<div><b>3</b><span><?php esc_html_e('Build it and publish it in the app stores', 'apptivra-mobile-app'); ?></span></div>
-				</div>
+				<?php Apptivra_Setup::overview(); ?>
 			<?php else : ?>
 				<?php $pages = self::platform_pages($key[0]); ?>
+				<?php if ('open' === $o['setup']) : ?>
+					<?php Apptivra_Setup::home_card(); ?>
+				<?php else : ?>
 				<div class="ap-welcome">
 					<div>
 						<h2><?php echo esc_html($o['app_name'] ? $o['app_name'] : __('Your app', 'apptivra-mobile-app')); ?></h2>
@@ -1566,6 +1582,7 @@ final class Apptivra_Mobile_App {
 					</div>
 					<a class="ap-btn" href="<?php echo esc_url($pages['design'][3]); ?>" target="_blank" rel="noopener"><?php esc_html_e('Design the app', 'apptivra-mobile-app'); ?> &rarr;</a>
 				</div>
+				<?php endif; ?>
 				<div class="ap-cards">
 					<?php foreach ($pages as $page) : ?>
 						<a href="<?php echo esc_url($page[3]); ?>" target="_blank" rel="noopener">
@@ -1617,7 +1634,7 @@ final class Apptivra_Mobile_App {
 					<input type="hidden" name="section" value="connection" />
 					<h3><?php esc_html_e('Connection', 'apptivra-mobile-app'); ?></h3>
 					<?php if ($web) : ?>
-						<p class="description"><?php echo $key ? esc_html__('This site is connected to its AppTivra app. To use another app, disconnect and press "Create my app" again.', 'apptivra-mobile-app') : esc_html__('Press "Create my app" above: you make your AppTivra account (or log in) and choose or make the app for this site.', 'apptivra-mobile-app'); ?></p>
+						<p class="description"><?php echo $key ? esc_html__('This site is connected to its AppTivra app. To use another app, disconnect and press "Start setup" again.', 'apptivra-mobile-app') : esc_html__('Press "Start setup" above: you make your AppTivra account (or log in) and choose or make the app for this site.', 'apptivra-mobile-app'); ?></p>
 					<?php else : ?>
 					<label class="ap-field" for="apptivra-key">
 						<b><?php echo $key ? esc_html__('Use another connect key', 'apptivra-mobile-app') : esc_html__('Already have an app? Paste its connect key', 'apptivra-mobile-app'); ?></b>
@@ -1644,4 +1661,8 @@ final class Apptivra_Mobile_App {
 	}
 }
 
+require_once __DIR__ . '/includes/class-apptivra-setup.php';
+
+register_activation_hook(__FILE__, array('Apptivra_Setup', 'activated'));
 Apptivra_Mobile_App::init();
+Apptivra_Setup::init();

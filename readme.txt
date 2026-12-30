@@ -4,7 +4,7 @@ Tags: mobile app, woocommerce app, android app, push notifications, app builder
 Requires at least: 6.3
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.12.3
+Stable tag: 0.13.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -20,7 +20,7 @@ AppTivra turns your WordPress site into a mobile app for Android and iPhone, pub
 
 = For WordPress websites =
 
-* **Create your app in one click.** Press "Create my app", make a free AppTivra account or log in, and come back with your app made and connected. Your site's main menu becomes the app's tabs and your site icon its start-up logo, so the first version is ready to try straight away.
+* **A guided setup.** Press "Start setup", enter your email, and come back with your app made and connected. Then add your icon and colour, make a test app for your phone and publish, one step at a time. Your site's main menu becomes the app's tabs and your site icon its start-up logo, so the first version is ready to try straight away.
 * **New post notifications.** Turn them on and everyone with the app gets a notification with the post's title, first lines and picture when you publish a new post. Tapping it opens the post in the app.
 * **Send notifications any time**, now or scheduled, on apptivra.com.
 * **Design and build on apptivra.com.** Layout (tabs, side menu, title bar or full screen), colours, buttons, the start-up screen, parts of the site to hide in the app, and Android and iPhone builds. AppTivra → Home links straight to each page.
@@ -39,26 +39,27 @@ The app reads your products and keeps the cart through WooCommerce's own Store A
 * **Account deletion.** Shoppers can delete their account in the app, as Google Play and the App Store require. Order details follow your settings in WooCommerce → Settings → Accounts & Privacy.
 * **Guest orders in the app.** Shoppers who order without an account still see their orders in the app.
 * **Design and build on apptivra.com.** AppTivra → Home links to your app's Design (home screen blocks, colours, layouts), Features, Notifications (send now or later, groups of shoppers, automatic messages), Builds and App settings on apptivra.com.
-* **Create your app in one click.** Press "Create my app", make a free AppTivra account or log in, and come back with your app made and connected. No keys to copy.
+* **A guided setup.** Press "Start setup", enter your email, and come back with your app made and connected, with no keys to copy. Then five short steps take you to a test app on your phone and to the app stores.
 
 Normal website visitors see no change: the app look on the checkout page is only used when the page is opened from the app.
 
 = What you need =
 
-* An AppTivra account (free trial; see [pricing](https://apptivra.com/pricing)). "Create my app" makes it for you.
+* An AppTivra account (free trial; see [pricing](https://apptivra.com/pricing)). "Start setup" makes it for you.
 * Your website on https.
 * For the shopping app: WooCommerce 8.3 or newer.
 
 == External services ==
 
-This plugin connects to **AppTivra** (apptivra.com), the service that builds your mobile app and delivers its notifications. It only talks to AppTivra after you connect your store on AppTivra → Home (with "Create my app" or a connect key). Every request after that is signed with the store's connect key.
+This plugin connects to **AppTivra** (apptivra.com), the service that builds your mobile app and delivers its notifications. It only talks to AppTivra after you connect your store on AppTivra → Home (with "Start setup" or a connect key). Every request after that is signed with the store's connect key.
 
 What is sent, and when:
 
-* **When you press "Create my app":** your browser goes to apptivra.com with your site address, the address to come back to in your WordPress admin and your site's name (to suggest the app's name). You sign up or log in there. When you come back, the plugin sends AppTivra the one-use code it received and your site address, and receives the connect key.
-* **When you follow a link to Design, Features, Notifications, Builds or App settings:** your browser opens that page on apptivra.com in a new tab, where you log in with your AppTivra account. The link contains your app's id and nothing else.
+* **When you press "Start setup":** your browser goes to apptivra.com with your site address, the address to come back to in your WordPress admin and your site's name (to suggest the app's name). You sign up or log in there. When you come back, the plugin sends AppTivra the one-use code it received and your site address, and receives the connect key.
+* **While AppTivra → Setup is open** (after connecting): the plugin asks AppTivra what is done and what is next. When you save the second step, it sends the app name, the main colour and the icon picture you chose. "Make my test app" and "Send the email again" send only that request. AppTivra answers with your app's progress, plan and the download link of your test app. Nothing about your visitors or customers is sent.
+* **When you follow a link to Design, Features, Notifications, Builds, App settings or the plans:** your browser opens that page on apptivra.com in a new tab, where you log in with your AppTivra account. The link contains your app's id and nothing else.
 * **Twice a day while connected** (in the background, when you open AppTivra → Home, or when you press "Get latest settings"): your site address, the plugin and WooCommerce version numbers and the same menu links and site icon address as when connecting, to show your app's current name and type and get the settings of the "Get our app" banner and app links.
-* **When you save a connect key or connect with "Create my app":** your site address and the plugin and WooCommerce version numbers, so AppTivra can check the key belongs to this site. Also the names and addresses of the top links in your site's main menu (or of your top pages) and the address of your site icon; for website apps AppTivra uses these once to set up the app's tabs and start-up logo.
+* **When you save a connect key or connect with "Start setup":** your site address and the plugin and WooCommerce version numbers, so AppTivra can check the key belongs to this site. Also the names and addresses of the top links in your site's main menu (or of your top pages) and the address of your site icon; for website apps AppTivra uses these once to set up the app's tabs and start-up logo.
 * **When you publish a new post** (only while "New post notifications" is on): the post's title, the first lines of its text (or its excerpt), its address and the address of its featured image, to send the notification.
 * **When an order changes status** (only orders of customers with an account, or orders placed in the app as a guest; and only while order notifications are on): the new status, the notification's title and message (which contain the order number), and either the customer number of the shopper's account or the random install id of the phone the order came from. AppTivra uses these only to find that shopper's phone and send the notification. No names, addresses, emails, phone numbers, items or amounts are sent.
 
@@ -72,8 +73,8 @@ AppTivra sends the notifications through Expo's push service, Google Firebase Cl
 == Installation ==
 
 1. In WordPress: Plugins → Add New Plugin, search for "AppTivra", then Install Now and Activate.
-2. Open AppTivra → Home and press **Create my app**. Make your free AppTivra account (or log in), choose the app's name, and you come back connected.
-3. Use the links on AppTivra → Home to design your app, set it up and build it on apptivra.com.
+2. The setup opens by itself (later: AppTivra → Setup). Press **Start setup**, enter your email, log in or make your free AppTivra account, and choose the app's name. You come back connected.
+3. Follow the steps: icon and colour, design, a test app on your phone, and publishing.
 
 Already made a WooCommerce app on apptivra.com? Open your app → Settings → "Connect your WooCommerce store", press Make key, and paste the key on AppTivra → Home instead.
 
@@ -105,11 +106,21 @@ Yes. The mobile app itself is built and run by AppTivra, which has a free trial 
 
 == Screenshots ==
 
-1. AppTivra → Home: links to your app on apptivra.com and the app's settings for your site.
+1. AppTivra → Setup: five steps from connecting your site to a published app.
 2. Checkout inside the app: your own checkout page in the app's look.
 3. Home screen of a WooCommerce shopping app made with AppTivra.
+4. AppTivra → Home: links to your app on apptivra.com and the app's settings for your site.
 
 == Changelog ==
+
+= 0.13.1 =
+* The setup now also opens reliably on sites with an object cache, and a notice offers it when the plugin was uploaded over an older version.
+* Clearer setup screen that shows the five steps before you start.
+
+= 0.13.0 =
+* New guided setup: it opens after you activate the plugin and takes you from connecting to a test app on your phone and publishing, one step at a time. Stop whenever you like: AppTivra → Home shows "Continue setup".
+* Connecting only asks for your email first, then your password or a new account.
+* Choose the app's name, icon and main colour inside WordPress.
 
 = 0.12.3 =
 * Tells WooCommerce that the plugin works with its high-performance order storage and block checkout, so WooCommerce no longer shows an "incompatible plugin" notice.
@@ -186,6 +197,12 @@ Yes. The mobile app itself is built and run by AppTivra, which has a free trial 
 * First version: app accounts, checkout with the app's cart, order notifications, send a notification.
 
 == Upgrade Notice ==
+
+= 0.13.1 =
+The guided setup opens more reliably and explains its steps.
+
+= 0.13.0 =
+New guided setup, from connecting to publishing.
 
 = 0.11.0 =
 Security improvements. App pages now open on apptivra.com.
